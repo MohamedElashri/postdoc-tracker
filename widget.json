@@ -1,0 +1,27 @@
+{
+  "name": "postdoc-tracker",
+  "author": "MohamedElashri",
+  "url": "https://github.com/MohamedElashri/postdoc-tracker",
+  "version": "0.1.0",
+  "minAppVersion": "2.8.8",
+  "displayName": {
+    "default": "Postdoc Tracker",
+    "zh_CN": "博士后追踪"
+  },
+  "description": {
+    "default": "Track postdoc applications: pipeline, applications table, reference letters, and notes. Data persisted as SiYuan block attributes.",
+    "zh_CN": "追踪博士后申请：管道、申请表、推荐信和备注，数据持久化为思源块属性。"
+  },
+  "readme": {
+    "default": "README.md"
+  },
+  "funding": {
+    "openCollective": "",
+    "patreon": "",
+    "github": "MohamedElashri",
+    "custom": []
+  },
+  "keywords": [
+    "postdoc", "academic", "phd", "application", "tracker", "research"
+  ]
+}

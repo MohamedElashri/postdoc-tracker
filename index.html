@@ -1,0 +1,1218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Postdoc Tracker</title>
+<style>
+/* ── RESET ─────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:       #0c0c0f;
+  --surf:     #16161a;
+  --surf2:    #1d1d23;
+  --surf3:    #232329;
+  --border:   rgba(255,255,255,0.07);
+  --border2:  rgba(255,255,255,0.13);
+  --text:     #dddde5;
+  --muted:    #64647a;
+  --accent:   #6d60f0;
+  --acc-hi:   #a499ff;
+  --green:    #22c55e;
+  --amber:    #f59e0b;
+  --red:      #ef4444;
+  --cyan:     #06b6d4;
+  --blue:     #3b82f6;
+  --pink:     #ec4899;
+  --mono:     'JetBrains Mono','Fira Code',monospace;
+  --sans:     'DM Sans','Outfit',system-ui,sans-serif;
+  --r:        9px;
+}
+
+html, body {
+  background: var(--bg); color: var(--text);
+  font-family: var(--sans); font-size: 13.5px;
+  line-height: 1.55; min-height: 100vh;
+}
+body { padding: 18px 22px 48px; }
+
+/* ── SYS BAR ────────────────────────────────── */
+#sys-bar {
+  display: flex; align-items: center; gap: 8px;
+  padding: 5px 11px;
+  background: var(--surf); border: 0.5px solid var(--border);
+  border-radius: 7px; margin-bottom: 16px;
+  font-family: var(--mono); font-size: 10px; color: var(--muted);
+}
+#sys-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); flex-shrink: 0; }
+#sys-dot.ok  { background: var(--green); }
+#sys-dot.err { background: var(--amber); }
+#sys-bid { margin-left: auto; font-size: 9.5px; opacity: .45; max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ── TOPBAR ─────────────────────────────────── */
+.topbar { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 20px; flex-wrap: wrap; gap: 10px; }
+.brand-label { font-family: var(--mono); font-size: 9.5px; letter-spacing: .18em; text-transform: uppercase; color: var(--muted); margin-bottom: 3px; }
+.brand-title { font-size: 20px; font-weight: 700; letter-spacing: -.03em; }
+
+/* ── STAT STRIP ─────────────────────────────── */
+.stats {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  gap: 9px; margin-bottom: 20px;
+}
+.stat {
+  background: var(--surf); border: 0.5px solid var(--border);
+  border-top: 2px solid transparent; border-radius: var(--r);
+  padding: 12px 14px;
+}
+.stat-pipeline  { border-top-color: var(--acc-hi); }
+.stat-active    { border-top-color: var(--cyan);   }
+.stat-interview { border-top-color: var(--amber);  }
+.stat-offer     { border-top-color: var(--green);  }
+.stat-rejected  { border-top-color: var(--red);    }
+
+.stat-lbl { font-family: var(--mono); font-size: 9px; letter-spacing: .13em; text-transform: uppercase; color: var(--muted); margin-bottom: 5px; }
+.stat-val { font-size: 24px; font-weight: 700; letter-spacing: -.04em; line-height: 1; }
+.stat-pipeline  .stat-val { color: var(--acc-hi); }
+.stat-active    .stat-val { color: var(--cyan);  }
+.stat-interview .stat-val { color: var(--amber); }
+.stat-offer     .stat-val { color: var(--green); }
+.stat-rejected  .stat-val { color: var(--red);   }
+
+/* ── TABS ───────────────────────────────────── */
+.tabs { display: flex; gap: 2px; margin-bottom: 18px; border-bottom: 0.5px solid var(--border); padding-bottom: 0; }
+.tab {
+  padding: 8px 16px; font-size: 13px; font-weight: 500; cursor: pointer;
+  color: var(--muted); border: none; background: transparent;
+  border-bottom: 2px solid transparent; margin-bottom: -0.5px;
+  transition: color .15s, border-color .15s; white-space: nowrap;
+  font-family: var(--sans);
+}
+.tab:hover { color: var(--text); }
+.tab.active { color: var(--acc-hi); border-bottom-color: var(--acc-hi); }
+
+/* ── PANELS ─────────────────────────────────── */
+.panel { display: none; }
+.panel.active { display: block; }
+
+/* ── BUTTONS ─────────────────────────────────── */
+.btn {
+  display: inline-flex; align-items: center; gap: 5px;
+  border: none; border-radius: 7px; padding: 7px 14px;
+  font-family: var(--sans); font-size: 12.5px; font-weight: 600;
+  cursor: pointer; transition: background .13s, transform .1s; white-space: nowrap;
+}
+.btn:active { transform: scale(0.97); }
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-primary:hover { background: #7e73ff; }
+.btn-ghost { background: transparent; border: 0.5px solid var(--border2); color: var(--muted); }
+.btn-ghost:hover { background: var(--surf2); color: var(--text); }
+.btn-danger { background: transparent; border: 0.5px solid var(--border2); color: var(--red); }
+.btn-danger:hover { background: rgba(239,68,68,.08); }
+.btn-sm { padding: 3px 9px; font-size: 11px; border-radius: 5px; }
+
+/* ── TABLE WRAP ─────────────────────────────── */
+.tbl-wrap {
+  background: var(--surf); border: 0.5px solid var(--border);
+  border-radius: var(--r); overflow: auto;
+  margin-bottom: 16px;
+}
+table { width: 100%; border-collapse: collapse; }
+thead tr { border-bottom: 0.5px solid var(--border2); }
+th {
+  padding: 10px 12px; white-space: nowrap;
+  font-family: var(--mono); font-size: 9px; letter-spacing: .12em;
+  text-transform: uppercase; color: var(--muted); text-align: left;
+}
+td { padding: 9px 12px; border-bottom: 0.5px solid var(--border); vertical-align: middle; font-size: 12.5px; }
+tbody tr:last-child td { border-bottom: none; }
+tbody tr { transition: background .1s; }
+tbody tr:hover { background: var(--surf2); }
+
+/* ── STATUS CELL ─────────────────────────────── */
+.sc {
+  display: inline-block; font-size: 15px; cursor: pointer;
+  user-select: none; transition: transform .1s;
+  min-width: 22px; text-align: center;
+}
+.sc:hover { transform: scale(1.3); }
+
+/* ── PIPELINE CARDS ──────────────────────────── */
+.pipeline-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px; margin-bottom: 16px;
+}
+.pipe-card {
+  background: var(--surf); border: 0.5px solid var(--border);
+  border-left: 3px solid var(--acc-hi);
+  border-radius: var(--r); padding: 14px 16px;
+  transition: border-color .15s, background .1s; cursor: pointer;
+}
+.pipe-card:hover { background: var(--surf2); border-left-color: var(--cyan); }
+.pipe-card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 6px; }
+.pipe-card-inst { font-weight: 700; font-size: 13.5px; color: var(--text); }
+.pipe-card-group { font-size: 11.5px; color: var(--acc-hi); margin-top: 2px; }
+.pipe-card-loc { font-size: 11px; color: var(--muted); }
+.pipe-card-meta { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.pipe-tag {
+  font-family: var(--mono); font-size: 10px;
+  background: rgba(109,96,240,.12); color: var(--acc-hi);
+  border-radius: 4px; padding: 1px 7px;
+}
+.pipe-tag.deadline { background: rgba(245,158,11,.1); color: var(--amber); }
+.pipe-tag.visa-req { background: rgba(239,68,68,.1); color: var(--red); }
+.pipe-tag.no-visa  { background: rgba(34,197,94,.1);  color: var(--green); }
+.pipe-actions { display: flex; gap: 6px; margin-top: 10px; }
+
+/* ── NOTES PANEL ─────────────────────────────── */
+.notes-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.note-card {
+  background: var(--surf); border: 0.5px solid var(--border);
+  border-radius: var(--r); padding: 14px 16px;
+}
+.note-card-title { font-weight: 700; font-size: 13px; margin-bottom: 8px; color: var(--text); }
+.note-body { font-size: 12.5px; color: var(--muted); line-height: 1.7; white-space: pre-wrap; word-break: break-word; }
+
+/* ── REFEREES PANEL ──────────────────────────── */
+.ref-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+.ref-card {
+  background: var(--surf); border: 0.5px solid var(--border);
+  border-radius: var(--r); padding: 12px 16px;
+  display: flex; align-items: center; gap: 14px;
+}
+.ref-avatar {
+  width: 36px; height: 36px; border-radius: 50%;
+  background: var(--surf2); border: 0.5px solid var(--border2);
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--mono); font-size: 12px; font-weight: 700; color: var(--acc-hi);
+  flex-shrink: 0;
+}
+.ref-name  { font-weight: 600; font-size: 13px; }
+.ref-role  { font-size: 11.5px; color: var(--muted); }
+.ref-email { font-size: 11px; color: var(--cyan); font-family: var(--mono); margin-top: 2px; }
+
+/* ── MODAL ───────────────────────────────────── */
+#overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,.75);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 900; opacity: 0; pointer-events: none; transition: opacity .18s;
+}
+#overlay.open { opacity: 1; pointer-events: all; }
+.modal {
+  background: var(--surf); border: 0.5px solid var(--border2);
+  border-radius: 14px; padding: 24px 26px;
+  width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto;
+  transform: translateY(16px); transition: transform .18s;
+}
+#overlay.open .modal { transform: translateY(0); }
+.modal-title { font-size: 16px; font-weight: 700; letter-spacing: -.02em; margin-bottom: 18px; }
+.modal-sub { font-size: 11px; color: var(--muted); font-family: var(--mono); text-transform: uppercase; letter-spacing: .1em; margin-bottom: 14px; margin-top: -10px; }
+.form-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
+.form-row { margin-bottom: 13px; }
+.form-lbl { display: block; font-family: var(--mono); font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+.fi, .fs, .fta {
+  width: 100%; background: var(--surf2); border: 0.5px solid var(--border);
+  border-radius: 7px; color: var(--text); font-family: var(--sans); font-size: 12.5px;
+  padding: 7px 10px; outline: none; transition: border-color .17s;
+}
+.fi:focus, .fs:focus, .fta:focus { border-color: var(--accent); }
+.fta { resize: vertical; min-height: 80px; line-height: 1.6; }
+.fs option { background: var(--surf2); }
+.modal-footer { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px; }
+
+/* ── SECTION HEADER ──────────────────────────── */
+.sec-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; flex-wrap: wrap; gap: 8px; }
+.sec-title { font-size: 13.5px; font-weight: 700; color: var(--text); }
+
+/* ── EMPTY ───────────────────────────────────── */
+.empty { text-align: center; padding: 40px 20px; color: var(--muted); }
+.empty p { margin-top: 6px; font-size: 13px; }
+
+/* ── TOAST ───────────────────────────────────── */
+#toast {
+  position: fixed; bottom: 20px; right: 20px;
+  background: var(--surf2); border: 0.5px solid var(--border2);
+  border-left: 3px solid var(--green);
+  border-radius: 8px; padding: 9px 15px;
+  font-size: 12.5px; color: var(--text);
+  transform: translateY(60px); opacity: 0;
+  transition: all .26s cubic-bezier(.34,1.56,.64,1);
+  z-index: 999; pointer-events: none; max-width: 260px;
+}
+#toast.show { transform: translateY(0); opacity: 1; }
+
+/* ── SCROLLBAR ───────────────────────────────── */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 4px; }
+
+/* ── LEGEND STRIP ────────────────────────────── */
+.legend {
+  display: flex; flex-wrap: wrap; gap: 10px;
+  padding: 7px 12px;
+  background: var(--surf); border: 0.5px solid var(--border);
+  border-radius: 7px; margin-bottom: 16px;
+  font-size: 11px; color: var(--muted);
+}
+.legend-item { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.legend-sym { font-size: 13px; }
+
+/* ── RESPONSIVE ──────────────────────────────── */
+@media (max-width: 560px) {
+  body { padding: 12px; }
+  .form-grid2 { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<!-- SYS BAR -->
+<div id="sys-bar">
+  <div id="sys-dot"></div>
+  <span id="sys-msg">Initializing…</span>
+  <span id="sys-bid"></span>
+</div>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div>
+    <div class="brand-label">&#9632; siyuan widget</div>
+    <div class="brand-title">Postdoc Tracker</div>
+  </div>
+  <div style="display:flex;gap:7px;flex-wrap:wrap">
+    <button class="btn btn-ghost btn-sm" id="btn-export">&#8595; CSV</button>
+    <button class="btn btn-primary" id="btn-add-app">+ Add Position</button>
+  </div>
+</div>
+
+<!-- STATS -->
+<div class="stats">
+  <div class="stat stat-pipeline">  <div class="stat-lbl">Pipeline</div>  <div class="stat-val" id="st-pipeline">0</div></div>
+  <div class="stat stat-active">    <div class="stat-lbl">Applied</div>   <div class="stat-val" id="st-applied">0</div></div>
+  <div class="stat stat-interview"> <div class="stat-lbl">Interview</div> <div class="stat-val" id="st-interview">0</div></div>
+  <div class="stat stat-offer">     <div class="stat-lbl">Offer</div>     <div class="stat-val" id="st-offer">0</div></div>
+  <div class="stat stat-rejected">  <div class="stat-lbl">Rejected</div>  <div class="stat-val" id="st-rejected">0</div></div>
+</div>
+
+<!-- LEGEND -->
+<div class="legend">
+  <span class="legend-item"><span class="legend-sym">✅</span> Done</span>
+  <span class="legend-item"><span class="legend-sym">⏳</span> In progress</span>
+  <span class="legend-item"><span class="legend-sym">❌</span> Not done</span>
+  <span class="legend-item"><span class="legend-sym">💬</span> Contacted</span>
+  <span class="legend-item"><span class="legend-sym">📅</span> Scheduled</span>
+  <span class="legend-item"><span class="legend-sym">🎉</span> Positive</span>
+  <span class="legend-item"><span class="legend-sym">—</span> N/A</span>
+</div>
+
+<!-- TABS -->
+<div class="tabs">
+  <button class="tab active" data-tab="pipeline">Pipeline</button>
+  <button class="tab" data-tab="applications">Applications</button>
+  <button class="tab" data-tab="letters">Ref Letters</button>
+  <button class="tab" data-tab="notes">Notes</button>
+  <button class="tab" data-tab="referees">Referees</button>
+</div>
+
+<!-- ══ PANEL: PIPELINE ══ -->
+<div class="panel active" id="panel-pipeline">
+  <div class="sec-head">
+    <div class="sec-title">Positions to apply</div>
+    <button class="btn btn-ghost btn-sm" id="btn-add-pipe">+ Add to pipeline</button>
+  </div>
+  <div class="pipeline-grid" id="pipe-grid"></div>
+  <div class="empty" id="pipe-empty" style="display:none">
+    <p style="font-size:26px;opacity:.3">&#128270;</p>
+    <p>No positions in pipeline. Add one above.</p>
+  </div>
+</div>
+
+<!-- ══ PANEL: APPLICATIONS ══ -->
+<div class="panel" id="panel-applications">
+  <div class="tbl-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Institution</th>
+          <th>Group / PI</th>
+          <th>Exp.</th>
+          <th>Deadline</th>
+          <th title="Visa required">Visa</th>
+          <th title="CV sent">CV</th>
+          <th title="Statement sent">Stmt</th>
+          <th title="Applied">Appl</th>
+          <th title="Inquiry sent">Inq</th>
+          <th title="Inquiry replied">Reply</th>
+          <th title="Interview">Itvw</th>
+          <th title="Offer">Offer</th>
+          <th title="Accepted">Acc</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="app-tbody"></tbody>
+    </table>
+    <div class="empty" id="app-empty" style="display:none">
+      <p style="font-size:26px;opacity:.3">&#128084;</p>
+      <p>No applications yet.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ══ PANEL: REFERENCE LETTERS ══ -->
+<div class="panel" id="panel-letters">
+  <div class="tbl-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Institution</th>
+          <th id="ref-head-1">Ref 1</th>
+          <th id="ref-head-2">Ref 2</th>
+          <th id="ref-head-3">Ref 3</th>
+          <th id="ref-head-4">Ref 4</th>
+          <th>Requested</th>
+          <th>Received</th>
+        </tr>
+      </thead>
+      <tbody id="letters-tbody"></tbody>
+    </table>
+    <div class="empty" id="letters-empty" style="display:none">
+      <p style="font-size:26px;opacity:.3">&#128140;</p>
+      <p>No applications to track letters for.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ══ PANEL: NOTES ══ -->
+<div class="panel" id="panel-notes">
+  <div class="notes-grid" id="notes-grid"></div>
+  <div class="empty" id="notes-empty" style="display:none">
+    <p style="font-size:26px;opacity:.3">&#128221;</p>
+    <p>No notes yet. Add notes when editing a position.</p>
+  </div>
+</div>
+
+<!-- ══ PANEL: REFEREES ══ -->
+<div class="panel" id="panel-referees">
+  <div class="sec-head">
+    <div class="sec-title">Reference pool</div>
+    <button class="btn btn-ghost btn-sm" id="btn-add-ref">+ Add referee</button>
+  </div>
+  <div class="ref-list" id="ref-list"></div>
+  <div class="empty" id="ref-empty" style="display:none">
+    <p style="font-size:26px;opacity:.3">&#128101;</p>
+    <p>No referees added yet.</p>
+  </div>
+</div>
+
+<!-- ══ MODAL ══ -->
+<div id="overlay">
+  <div class="modal" id="modal-body">
+    <!-- content injected by JS -->
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<script>
+// ══════════════════════════════════════════════════════════════
+// CONFIG
+// ══════════════════════════════════════════════════════════════
+const SIYUAN_TOKEN = '';
+const ATTR_KEY     = 'custom-postdoc-tracker-data';
+
+// ══════════════════════════════════════════════════════════════
+// STATUS CYCLE — click to cycle through states
+// ══════════════════════════════════════════════════════════════
+const STATUS_CYCLE = ['❌','✅','⏳','💬','📅','🎉','—'];
+const STATUS_BOOL  = ['❌','✅'];  // for simple yes/no fields
+
+function nextStatus(cur, cycle) {
+  const i = cycle.indexOf(cur);
+  return cycle[(i + 1) % cycle.length];
+}
+
+// ══════════════════════════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════════════════════════
+let data = {
+  applications: [],   // active/applied positions
+  pipeline: [],       // "to apply" queue
+  referees: []        // reference pool
+};
+let hostBlockId = null;
+
+console.debug('[PostdocTracker] init start');
+
+// ══════════════════════════════════════════════════════════════
+// BLOCK ID DISCOVERY  (same-origin iframe walk)
+// ══════════════════════════════════════════════════════════════
+function discoverBlockId() {
+  try {
+    const fe = self.frameElement;
+    if (!fe) { console.debug('[PostdocTracker] no frameElement — standalone'); return null; }
+    let el = fe;
+    while (el) {
+      const id = el.getAttribute && el.getAttribute('data-node-id');
+      if (id) { console.debug('[PostdocTracker] block id:', id); return id; }
+      el = el.parentElement;
+    }
+  } catch(e) { console.debug('[PostdocTracker] frameElement blocked:', e.message); }
+  return null;
+}
+
+// ══════════════════════════════════════════════════════════════
+// SIYUAN API
+// ══════════════════════════════════════════════════════════════
+function apiBase() {
+  if (window.location.port === '6806') return window.location.origin;
+  return 'http://127.0.0.1:6806';
+}
+
+async function syPost(path, body = {}) {
+  const h = { 'Content-Type': 'application/json' };
+  if (SIYUAN_TOKEN) h['Authorization'] = `Token ${SIYUAN_TOKEN}`;
+  const r = await fetch(apiBase() + path, { method: 'POST', headers: h, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  const j = await r.json();
+  if (j.code !== 0) throw new Error(j.msg);
+  return j.data;
+}
+
+async function checkConn() {
+  try { await syPost('/api/system/currentTime'); return true; }
+  catch(e) { console.debug('[PostdocTracker] offline:', e.message); return false; }
+}
+
+// ══════════════════════════════════════════════════════════════
+// PERSISTENCE
+// ══════════════════════════════════════════════════════════════
+function enc(d) { return btoa(unescape(encodeURIComponent(JSON.stringify(d)))); }
+function dec(s) {
+  try { return JSON.parse(decodeURIComponent(escape(atob(s)))); }
+  catch { try { return JSON.parse(s); } catch { return null; } }
+}
+
+const LS_KEY = 'siyuan-postdoc-tracker-v1';
+function saveLS() { try { localStorage.setItem(LS_KEY, JSON.stringify(data)); } catch(e) { console.debug('[PostdocTracker] LS save err:', e.message); } }
+function loadLS() { try { const r = localStorage.getItem(LS_KEY); return r ? JSON.parse(r) : null; } catch { return null; } }
+
+async function saveBlock() {
+  if (!hostBlockId) return;
+  console.debug('[PostdocTracker] saveBlock', hostBlockId);
+  await syPost('/api/attr/setBlockAttrs', {
+    id: hostBlockId,
+    attrs: {
+      [ATTR_KEY]: enc(data),
+      [`${ATTR_KEY}-updated`]: new Date().toISOString()
+    }
+  });
+}
+
+async function loadBlock() {
+  if (!hostBlockId) return null;
+  try {
+    const attrs = await syPost('/api/attr/getBlockAttrs', { id: hostBlockId });
+    const raw = attrs[ATTR_KEY];
+    return raw ? dec(raw) : null;
+  } catch(e) { console.debug('[PostdocTracker] loadBlock err:', e.message); return null; }
+}
+
+async function save() {
+  saveLS();
+  if (hostBlockId) { try { await saveBlock(); } catch(e) { console.debug('[PostdocTracker] block save failed:', e.message); } }
+}
+
+async function load() {
+  const fromBlock = await loadBlock();
+  if (fromBlock) { data = fromBlock; return; }
+  const fromLS = loadLS();
+  if (fromLS) { data = fromLS; return; }
+  data = SEED_DATA;
+  console.debug('[PostdocTracker] using seed data');
+}
+
+// ══════════════════════════════════════════════════════════════
+// SEED DATA  (your actual markdown data pre-loaded)
+// ══════════════════════════════════════════════════════════════
+const SEED_DATA = {
+  applications: [
+    {
+      id: uid(), idx: 1,
+      institution: 'USTC',
+      group: 'LHCb (Prof. Zehua Xu)',
+      location: 'Hefei, China',
+      experiment: 'LHCb',
+      deadline: '2026-04-30',
+      visa: '✅',
+      cv: '✅', statement: '✅', applied: '❌',
+      inquiry_sent: '❌', inquiry_reply: '—',
+      interview: '❌', offer: '❌', accepted: '❌',
+      letters_needed: 3,
+      letters: { r0: '❌', r1: '❌', r2: '❌', r3: '❌' },
+      notes: 'Flexible CERN/USTC split. Submit CV + statement + 3 ref letters to zehua.xu@ustc.edu.cn'
+    },
+    {
+      id: uid(), idx: 2,
+      institution: 'UTEC',
+      group: 'LHCb (Dr. Diego Milanés)',
+      location: 'Lima, Peru',
+      experiment: 'LHCb',
+      deadline: '',
+      visa: '✅',
+      cv: '✅', statement: '✅', applied: '❌',
+      inquiry_sent: '✅', inquiry_reply: '⏳',
+      interview: '❌', offer: '❌', accepted: '❌',
+      letters_needed: 3,
+      letters: { r0: '❌', r1: '❌', r2: '❌', r3: '❌' },
+      notes: 'Inquiry email sent to diego.milanes@utec.edu.pe on 2026-03-16. Awaiting reply on: research focus, deadline, mentoring structure.'
+    },
+    {
+      id: uid(), idx: 3,
+      institution: 'IGFAE (U. Santiago de Compostela)',
+      group: 'CMS (Dr. Xabier Cid Vidal)',
+      location: 'Santiago de Compostela, Spain',
+      experiment: 'CMS',
+      deadline: '2026-05-11',
+      visa: '✅',
+      cv: '✅', statement: '✅', applied: '❌',
+      inquiry_sent: '❌', inquiry_reply: '—',
+      interview: '❌', offer: '❌', accepted: '❌',
+      letters_needed: 2,
+      letters: { r0: '❌', r1: '❌', r2: '❌', r3: '❌' },
+      notes: 'Building a new CMS group. 2 ref letters required. Submit to xabier.cid.vidal@cern.ch. Start date Sept 2026 (negotiable).'
+    }
+  ],
+  pipeline: [],
+  referees: [
+    { id: uid(), name: 'Conor Henderson',   title: 'Associate Professor', institution: 'University of Cincinnati', email: 'hendec4@ucmail.uc.edu'         },
+    { id: uid(), name: 'Mike Sokoloff',     title: 'Professor',           institution: 'University of Cincinnati', email: 'sokoloff@ucmail.uc.edu'         },
+    { id: uid(), name: 'Simon Akar',        title: 'Assistant Professor', institution: 'LPC Clermont-Ferrand',     email: 'simon.akar@clermont.in2p3.fr'   },
+    { id: uid(), name: 'Philip Ilten',      title: 'Associate Professor', institution: 'University of Cincinnati', email: 'iltenpj@ucmail.uc.edu'           },
+  ]
+};
+
+// ══════════════════════════════════════════════════════════════
+// UTILS
+// ══════════════════════════════════════════════════════════════
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function initials(n) { return (n||'?').trim().split(/\s+/).slice(0,2).map(w=>w[0].toUpperCase()).join(''); }
+function fmtDate(d) { if (!d) return '—'; const [y,m,dd] = d.split('-'); return `${m}/${dd}/${y.slice(2)}`; }
+function daysUntil(d) { if (!d) return null; const diff = new Date(d) - new Date(); return Math.ceil(diff / 86400000); }
+function isUrgent(d) { const n = daysUntil(d); return n !== null && n <= 14; }
+
+let toastT;
+function toast(msg, type='ok') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.borderLeftColor = {ok:'var(--green)',err:'var(--red)',warn:'var(--amber)'}[type]||'var(--green)';
+  el.classList.add('show');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => el.classList.remove('show'), 2500);
+}
+
+function reindex() {
+  data.applications.forEach((a,i) => a.idx = i+1);
+}
+
+// ══════════════════════════════════════════════════════════════
+// STATS
+// ══════════════════════════════════════════════════════════════
+function renderStats() {
+  document.getElementById('st-pipeline').textContent  = data.pipeline.length;
+  document.getElementById('st-applied').textContent   = data.applications.filter(a => a.applied === '✅').length;
+  document.getElementById('st-interview').textContent = data.applications.filter(a => a.interview !== '❌' && a.interview !== '—').length;
+  document.getElementById('st-offer').textContent     = data.applications.filter(a => a.offer !== '❌' && a.offer !== '—').length;
+  document.getElementById('st-rejected').textContent  = data.applications.filter(a => a.offer === '❌' && a.accepted === '❌' && a.applied === '✅').length;
+}
+
+// ══════════════════════════════════════════════════════════════
+// PIPELINE PANEL
+// ══════════════════════════════════════════════════════════════
+function renderPipeline() {
+  const grid  = document.getElementById('pipe-grid');
+  const empty = document.getElementById('pipe-empty');
+  if (data.pipeline.length === 0) { grid.innerHTML=''; empty.style.display='block'; return; }
+  empty.style.display = 'none';
+  grid.innerHTML = data.pipeline.map(p => {
+    const days = daysUntil(p.deadline);
+    const urgent = days !== null && days <= 14;
+    return `
+    <div class="pipe-card" data-pipeid="${esc(p.id)}">
+      <div class="pipe-card-top">
+        <div>
+          <div class="pipe-card-inst">${esc(p.institution)}</div>
+          <div class="pipe-card-group">${esc(p.group||'')}</div>
+          <div class="pipe-card-loc">${esc(p.location||'')}</div>
+        </div>
+        <div style="display:flex;gap:5px">
+          <button class="btn btn-ghost btn-sm" data-pipe-promote="${esc(p.id)}" title="Move to Applications">&#8593; Apply</button>
+          <button class="btn btn-danger btn-sm" data-pipe-del="${esc(p.id)}">&#215;</button>
+        </div>
+      </div>
+      <div class="pipe-card-meta">
+        ${p.experiment ? `<span class="pipe-tag">${esc(p.experiment)}</span>` : ''}
+        ${p.deadline   ? `<span class="pipe-tag deadline${urgent?' urgent':''}">${urgent?'⚠ ':''}${fmtDate(p.deadline)}${days!==null?' ('+days+'d)':''}</span>` : ''}
+        ${p.visa_required==='✅' ? '<span class="pipe-tag visa-req">Visa req.</span>' : p.visa_required==='❌' ? '<span class="pipe-tag no-visa">No visa</span>' : ''}
+      </div>
+      ${p.notes ? `<div style="font-size:11.5px;color:var(--muted);margin-top:8px;line-height:1.6">${esc(p.notes)}</div>` : ''}
+      <div class="pipe-actions">
+        <button class="btn btn-ghost btn-sm" data-pipe-edit="${esc(p.id)}">Edit</button>
+      </div>
+    </div>`;
+  }).join('');
+
+  grid.querySelectorAll('[data-pipe-edit]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); openPipelineModal(b.dataset.pipeEdit); }));
+  grid.querySelectorAll('[data-pipe-del]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); deletePipeline(b.dataset.pipeDel); }));
+  grid.querySelectorAll('[data-pipe-promote]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); promotePipeline(b.dataset.pipePromote); }));
+}
+
+async function deletePipeline(id) {
+  if (!confirm('Remove from pipeline?')) return;
+  data.pipeline = data.pipeline.filter(p => p.id !== id);
+  renderPipeline(); renderStats();
+  await save(); toast('Removed from pipeline', 'warn');
+}
+
+async function promotePipeline(id) {
+  const p = data.pipeline.find(x => x.id === id);
+  if (!p) return;
+  // Convert pipeline entry → application entry
+  const app = {
+    id: uid(),
+    idx: data.applications.length + 1,
+    institution: p.institution, group: p.group || '',
+    location: p.location || '', experiment: p.experiment || '',
+    deadline: p.deadline || '', visa: p.visa_required || '❌',
+    cv: '❌', statement: '❌', applied: '❌',
+    inquiry_sent: '❌', inquiry_reply: '—',
+    interview: '❌', offer: '❌', accepted: '❌',
+    letters_needed: 3,
+    letters: { r0:'❌', r1:'❌', r2:'❌', r3:'❌' },
+    notes: p.notes || ''
+  };
+  data.applications.push(app);
+  data.pipeline = data.pipeline.filter(x => x.id !== id);
+  reindex();
+  renderAll();
+  await save();
+  toast(`${p.institution} moved to Applications ✓`);
+}
+
+// ══════════════════════════════════════════════════════════════
+// APPLICATIONS TABLE
+// ══════════════════════════════════════════════════════════════
+const STATUS_FIELDS = ['cv','statement','applied','inquiry_sent','inquiry_reply','interview','offer','accepted'];
+
+function renderApplications() {
+  const tbody = document.getElementById('app-tbody');
+  const empty = document.getElementById('app-empty');
+  if (data.applications.length === 0) { tbody.innerHTML=''; empty.style.display='block'; return; }
+  empty.style.display = 'none';
+
+  tbody.innerHTML = data.applications.map(a => {
+    const deadlineFmt = a.deadline ? `<span style="font-size:10.5px;color:${isUrgent(a.deadline)?'var(--amber)':'var(--muted)'};font-family:var(--mono)">${fmtDate(a.deadline)}${isUrgent(a.deadline)?' ⚠':''}` : '<span style="color:var(--muted)">—</span>';
+
+    const scs = STATUS_FIELDS.map(f => {
+      const cycle = (f==='inquiry_reply') ? STATUS_CYCLE : STATUS_BOOL;
+      return `<span class="sc" data-appid="${esc(a.id)}" data-field="${f}" title="${f.replace(/_/g,' ')}">${esc(a[f]||'❌')}</span>`;
+    }).join('');
+
+    return `<tr data-appid="${esc(a.id)}">
+      <td style="color:var(--muted);font-family:var(--mono);font-size:11px">${a.idx}</td>
+      <td style="min-width:140px">
+        <div style="font-weight:600;font-size:12.5px">${esc(a.institution)}</div>
+        <div style="font-size:11px;color:var(--muted)">${esc(a.location||'')}</div>
+      </td>
+      <td style="min-width:160px">
+        <div style="font-size:12px;color:var(--acc-hi)">${esc(a.group||'')}</div>
+      </td>
+      <td style="font-family:var(--mono);font-size:11.5px;color:var(--cyan)">${esc(a.experiment||'')}</td>
+      <td>${deadlineFmt}</span></td>
+      <td><span class="sc" data-appid="${esc(a.id)}" data-field="visa" title="visa">${esc(a.visa||'❌')}</span></td>
+      ${STATUS_FIELDS.map(f => {
+        const cycle = (f==='inquiry_reply'||f==='interview'||f==='offer'||f==='accepted') ? STATUS_CYCLE : STATUS_BOOL;
+        return `<td><span class="sc" data-appid="${esc(a.id)}" data-field="${f}" title="${f.replace(/_/g,' ')}">${esc(a[f]||'❌')}</span></td>`;
+      }).join('')}
+      <td style="white-space:nowrap">
+        <button class="btn btn-ghost btn-sm" data-app-edit="${esc(a.id)}">Edit</button>
+        <button class="btn btn-danger btn-sm" style="margin-left:4px" data-app-del="${esc(a.id)}">&#215;</button>
+      </td>
+    </tr>`;
+  }).join('');
+
+  // Status cell click → cycle
+  tbody.querySelectorAll('.sc').forEach(el => {
+    el.addEventListener('click', async e => {
+      e.stopPropagation();
+      const appId = el.dataset.appid;
+      const field = el.dataset.field;
+      const app = data.applications.find(a => a.id === appId);
+      if (!app) return;
+      const cycle = (field==='inquiry_reply'||field==='interview'||field==='offer'||field==='accepted') ? STATUS_CYCLE : STATUS_BOOL;
+      app[field] = nextStatus(app[field]||'❌', cycle);
+      el.textContent = app[field];
+      renderStats(); renderLetters(); renderNotes();
+      await save();
+      console.debug('[PostdocTracker] field update:', appId, field, app[field]);
+    });
+  });
+
+  tbody.querySelectorAll('[data-app-edit]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); openAppModal(b.dataset.appEdit); }));
+  tbody.querySelectorAll('[data-app-del]').forEach(b => b.addEventListener('click', async e => {
+    e.stopPropagation();
+    if (!confirm('Remove this application?')) return;
+    data.applications = data.applications.filter(a => a.id !== b.dataset.appDel);
+    reindex(); renderAll(); await save(); toast('Application removed', 'warn');
+  }));
+}
+
+// ══════════════════════════════════════════════════════════════
+// REFERENCE LETTERS TABLE
+// ══════════════════════════════════════════════════════════════
+function renderLetterHeaders() {
+  data.referees.slice(0, 4).forEach((r, i) => {
+    const th = document.getElementById(`ref-head-${i+1}`);
+    if (th) th.textContent = r.name.split(' ').slice(-1)[0]; // last name only for brevity
+  });
+  // hide unused ref columns
+  for (let i = data.referees.length; i < 4; i++) {
+    const th = document.getElementById(`ref-head-${i+1}`);
+    if (th) { th.textContent = ''; th.style.display = 'none'; }
+  }
+}
+
+function renderLetters() {
+  const tbody = document.getElementById('letters-tbody');
+  const empty = document.getElementById('letters-empty');
+  if (data.applications.length === 0) { tbody.innerHTML=''; empty.style.display='block'; return; }
+  empty.style.display = 'none';
+  renderLetterHeaders();
+
+  tbody.innerHTML = data.applications.map(a => {
+    const refCells = ['r0','r1','r2','r3'].slice(0, Math.max(data.referees.length, 1)).map((rk, i) => {
+      if (i >= data.referees.length) return '';
+      const val = (a.letters && a.letters[rk]) || '❌';
+      return `<td><span class="sc" data-letappid="${esc(a.id)}" data-letref="${rk}" title="${esc(data.referees[i]?.name||'')}">${esc(val)}</span></td>`;
+    }).join('');
+
+    const received = ['r0','r1','r2','r3'].filter((rk,i) => i < data.referees.length && a.letters && a.letters[rk]==='✅').length;
+    const needed   = Math.min(a.letters_needed||3, data.referees.length);
+    const requested= ['r0','r1','r2','r3'].filter((rk,i) => i < data.referees.length && a.letters && a.letters[rk]!=='❌').length;
+
+    return `<tr>
+      <td style="color:var(--muted);font-family:var(--mono);font-size:11px">${a.idx}</td>
+      <td style="font-weight:600;font-size:12.5px">${esc(a.institution)}</td>
+      ${refCells}
+      ${''.padEnd(Math.max(0,4-data.referees.length)*4)} 
+      <td><span style="font-size:12px;color:${requested===needed?'var(--green)':'var(--muted)'}">${requested}/${needed}</span></td>
+      <td><span style="font-size:12px;color:${received===needed?'var(--green)':received>0?'var(--amber)':'var(--muted)'}">${received}/${needed}</span></td>
+    </tr>`;
+  }).join('');
+
+  tbody.querySelectorAll('.sc[data-letappid]').forEach(el => {
+    el.addEventListener('click', async e => {
+      e.stopPropagation();
+      const app = data.applications.find(a => a.id === el.dataset.letappid);
+      if (!app) return;
+      if (!app.letters) app.letters = {};
+      const rk = el.dataset.letref;
+      app.letters[rk] = nextStatus(app.letters[rk]||'❌', STATUS_BOOL);
+      el.textContent = app.letters[rk];
+      await save();
+    });
+  });
+}
+
+// ══════════════════════════════════════════════════════════════
+// NOTES PANEL
+// ══════════════════════════════════════════════════════════════
+function renderNotes() {
+  const grid  = document.getElementById('notes-grid');
+  const empty = document.getElementById('notes-empty');
+  const withNotes = data.applications.filter(a => a.notes && a.notes.trim());
+  if (withNotes.length === 0) { grid.innerHTML=''; empty.style.display='block'; return; }
+  empty.style.display = 'none';
+  grid.innerHTML = withNotes.map(a => `
+    <div class="note-card">
+      <div class="note-card-title">
+        <span style="color:var(--muted);font-family:var(--mono);font-size:11px;margin-right:6px">#${a.idx}</span>
+        ${esc(a.institution)}
+        <span style="font-size:11px;color:var(--acc-hi);margin-left:6px">${esc(a.group||'')}</span>
+      </div>
+      ${a.deadline ? `<div style="font-size:10.5px;color:var(--muted);font-family:var(--mono);margin-bottom:8px">Deadline: ${fmtDate(a.deadline)}</div>` : ''}
+      <div class="note-body">${esc(a.notes)}</div>
+      <div style="margin-top:10px">
+        <button class="btn btn-ghost btn-sm" data-note-edit="${esc(a.id)}">Edit note</button>
+      </div>
+    </div>`).join('');
+
+  grid.querySelectorAll('[data-note-edit]').forEach(b =>
+    b.addEventListener('click', () => openAppModal(b.dataset.noteEdit, 'notes')));
+}
+
+// ══════════════════════════════════════════════════════════════
+// REFEREES PANEL
+// ══════════════════════════════════════════════════════════════
+function renderReferees() {
+  const list  = document.getElementById('ref-list');
+  const empty = document.getElementById('ref-empty');
+  if (data.referees.length === 0) { list.innerHTML=''; empty.style.display='block'; return; }
+  empty.style.display = 'none';
+  list.innerHTML = data.referees.map((r, i) => `
+    <div class="ref-card">
+      <div class="ref-avatar">${esc(initials(r.name))}</div>
+      <div style="flex:1;min-width:0">
+        <div class="ref-name">${esc(r.name)}</div>
+        <div class="ref-role">${esc(r.title||'')}${r.institution ? ' — ' + esc(r.institution) : ''}</div>
+        <div class="ref-email">${esc(r.email||'')}</div>
+      </div>
+      <div style="display:flex;gap:5px;flex-shrink:0">
+        <button class="btn btn-ghost btn-sm" data-ref-edit="${esc(r.id)}">Edit</button>
+        <button class="btn btn-danger btn-sm" data-ref-del="${esc(r.id)}">&#215;</button>
+      </div>
+    </div>`).join('');
+
+  list.querySelectorAll('[data-ref-edit]').forEach(b => b.addEventListener('click', () => openRefereeModal(b.dataset.refEdit)));
+  list.querySelectorAll('[data-ref-del]').forEach(b => b.addEventListener('click', async () => {
+    if (!confirm(`Remove ${data.referees.find(r=>r.id===b.dataset.refDel)?.name}?`)) return;
+    data.referees = data.referees.filter(r => r.id !== b.dataset.refDel);
+    renderReferees(); renderLetterHeaders(); renderLetters();
+    await save(); toast('Referee removed', 'warn');
+  }));
+}
+
+// ══════════════════════════════════════════════════════════════
+// RENDER ALL
+// ══════════════════════════════════════════════════════════════
+function renderAll() {
+  renderStats();
+  renderPipeline();
+  renderApplications();
+  renderLetters();
+  renderNotes();
+  renderReferees();
+}
+
+// ══════════════════════════════════════════════════════════════
+// MODAL SYSTEM
+// ══════════════════════════════════════════════════════════════
+const overlay = document.getElementById('overlay');
+
+function showModal(html) {
+  document.getElementById('modal-body').innerHTML = html;
+  overlay.classList.add('open');
+}
+
+function closeModal() {
+  overlay.classList.remove('open');
+}
+
+overlay.addEventListener('click', e => { if (e.target === overlay) closeModal(); });
+
+// ── Application Modal ──────────────────────────────────────
+function openAppModal(id = null, focusSection = null) {
+  const app = id ? data.applications.find(a => a.id === id) : null;
+  const title = app ? `Edit: ${app.institution}` : 'Add Application';
+
+  showModal(`
+    <div class="modal-title">${esc(title)}</div>
+    <div class="form-grid2">
+      <div class="form-row">
+        <label class="form-lbl">Institution *</label>
+        <input class="fi" id="m-institution" value="${esc(app?.institution||'')}" placeholder="e.g. CERN, MIT" />
+      </div>
+      <div class="form-row">
+        <label class="form-lbl">Group / PI</label>
+        <input class="fi" id="m-group" value="${esc(app?.group||'')}" placeholder="e.g. LHCb (Prof. X)" />
+      </div>
+    </div>
+    <div class="form-grid2">
+      <div class="form-row">
+        <label class="form-lbl">Location</label>
+        <input class="fi" id="m-location" value="${esc(app?.location||'')}" placeholder="City, Country" />
+      </div>
+      <div class="form-row">
+        <label class="form-lbl">Experiment</label>
+        <input class="fi" id="m-experiment" value="${esc(app?.experiment||'')}" placeholder="LHCb, CMS, ATLAS…" />
+      </div>
+    </div>
+    <div class="form-grid2">
+      <div class="form-row">
+        <label class="form-lbl">Deadline</label>
+        <input class="fi" type="date" id="m-deadline" value="${esc(app?.deadline||'')}" />
+      </div>
+      <div class="form-row">
+        <label class="form-lbl">Ref letters needed</label>
+        <input class="fi" type="number" id="m-letters-needed" value="${app?.letters_needed||3}" min="0" max="8" />
+      </div>
+    </div>
+    <div class="form-row">
+      <label class="form-lbl">Notes</label>
+      <textarea class="fta" id="m-notes">${esc(app?.notes||'')}</textarea>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="m-cancel">Cancel</button>
+      <button class="btn btn-primary" id="m-save">Save</button>
+    </div>`);
+
+  if (focusSection === 'notes') {
+    setTimeout(() => document.getElementById('m-notes')?.focus(), 80);
+  } else {
+    setTimeout(() => document.getElementById('m-institution')?.focus(), 80);
+  }
+
+  document.getElementById('m-cancel').onclick = closeModal;
+  document.getElementById('m-save').onclick = async () => {
+    const institution = document.getElementById('m-institution').value.trim();
+    if (!institution) { toast('Institution is required', 'err'); return; }
+
+    const entry = {
+      id:           app?.id || uid(),
+      idx:          app?.idx || (data.applications.length + 1),
+      institution,
+      group:        document.getElementById('m-group').value.trim(),
+      location:     document.getElementById('m-location').value.trim(),
+      experiment:   document.getElementById('m-experiment').value.trim(),
+      deadline:     document.getElementById('m-deadline').value,
+      letters_needed: parseInt(document.getElementById('m-letters-needed').value) || 3,
+      // preserve existing status fields or init to ❌
+      visa:          app?.visa          || '❌',
+      cv:            app?.cv            || '❌',
+      statement:     app?.statement     || '❌',
+      applied:       app?.applied       || '❌',
+      inquiry_sent:  app?.inquiry_sent  || '❌',
+      inquiry_reply: app?.inquiry_reply || '—',
+      interview:     app?.interview     || '❌',
+      offer:         app?.offer         || '❌',
+      accepted:      app?.accepted      || '❌',
+      letters:       app?.letters       || { r0:'❌', r1:'❌', r2:'❌', r3:'❌' },
+      notes:         document.getElementById('m-notes').value.trim()
+    };
+
+    if (app) {
+      const idx = data.applications.findIndex(a => a.id === app.id);
+      if (idx !== -1) data.applications[idx] = entry;
+    } else {
+      data.applications.push(entry);
+    }
+
+    reindex();
+    closeModal();
+    renderAll();
+    await save();
+    toast(app ? 'Application updated ✓' : 'Application added ✓');
+  };
+}
+
+// ── Pipeline Modal ─────────────────────────────────────────
+function openPipelineModal(id = null) {
+  const p = id ? data.pipeline.find(x => x.id === id) : null;
+  const title = p ? `Edit pipeline: ${p.institution}` : 'Add to Pipeline';
+
+  showModal(`
+    <div class="modal-title">${esc(title)}</div>
+    <div class="modal-sub">Positions you plan to apply to</div>
+    <div class="form-grid2">
+      <div class="form-row">
+        <label class="form-lbl">Institution *</label>
+        <input class="fi" id="p-institution" value="${esc(p?.institution||'')}" placeholder="e.g. DESY" />
+      </div>
+      <div class="form-row">
+        <label class="form-lbl">Group / PI</label>
+        <input class="fi" id="p-group" value="${esc(p?.group||'')}" placeholder="e.g. Belle II (Dr. X)" />
+      </div>
+    </div>
+    <div class="form-grid2">
+      <div class="form-row">
+        <label class="form-lbl">Location</label>
+        <input class="fi" id="p-location" value="${esc(p?.location||'')}" />
+      </div>
+      <div class="form-row">
+        <label class="form-lbl">Experiment</label>
+        <input class="fi" id="p-experiment" value="${esc(p?.experiment||'')}" />
+      </div>
+    </div>
+    <div class="form-grid2">
+      <div class="form-row">
+        <label class="form-lbl">Deadline</label>
+        <input class="fi" type="date" id="p-deadline" value="${esc(p?.deadline||'')}" />
+      </div>
+      <div class="form-row">
+        <label class="form-lbl">Visa required?</label>
+        <select class="fs" id="p-visa">
+          <option value="❌" ${(p?.visa_required||'❌')==='❌'?'selected':''}>❌ Not required / unknown</option>
+          <option value="✅" ${p?.visa_required==='✅'?'selected':''}>✅ Required</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <label class="form-lbl">Notes / why apply</label>
+      <textarea class="fta" id="p-notes">${esc(p?.notes||'')}</textarea>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="p-cancel">Cancel</button>
+      <button class="btn btn-primary" id="p-save">Save</button>
+    </div>`);
+
+  setTimeout(() => document.getElementById('p-institution')?.focus(), 80);
+  document.getElementById('p-cancel').onclick = closeModal;
+  document.getElementById('p-save').onclick = async () => {
+    const institution = document.getElementById('p-institution').value.trim();
+    if (!institution) { toast('Institution is required', 'err'); return; }
+
+    const entry = {
+      id:           p?.id || uid(),
+      institution,
+      group:        document.getElementById('p-group').value.trim(),
+      location:     document.getElementById('p-location').value.trim(),
+      experiment:   document.getElementById('p-experiment').value.trim(),
+      deadline:     document.getElementById('p-deadline').value,
+      visa_required:document.getElementById('p-visa').value,
+      notes:        document.getElementById('p-notes').value.trim()
+    };
+
+    if (p) {
+      const idx = data.pipeline.findIndex(x => x.id === p.id);
+      if (idx !== -1) data.pipeline[idx] = entry;
+    } else {
+      data.pipeline.push(entry);
+    }
+
+    closeModal();
+    renderPipeline(); renderStats();
+    await save();
+    toast(p ? 'Pipeline entry updated ✓' : 'Added to pipeline ✓');
+  };
+}
+
+// ── Referee Modal ──────────────────────────────────────────
+function openRefereeModal(id = null) {
+  const r = id ? data.referees.find(x => x.id === id) : null;
+  showModal(`
+    <div class="modal-title">${r ? 'Edit Referee' : 'Add Referee'}</div>
+    <div class="form-row">
+      <label class="form-lbl">Full name *</label>
+      <input class="fi" id="r-name" value="${esc(r?.name||'')}" placeholder="e.g. John Smith" />
+    </div>
+    <div class="form-grid2">
+      <div class="form-row">
+        <label class="form-lbl">Title / Position</label>
+        <input class="fi" id="r-title" value="${esc(r?.title||'')}" placeholder="Professor" />
+      </div>
+      <div class="form-row">
+        <label class="form-lbl">Institution</label>
+        <input class="fi" id="r-institution" value="${esc(r?.institution||'')}" placeholder="University of…" />
+      </div>
+    </div>
+    <div class="form-row">
+      <label class="form-lbl">Email</label>
+      <input class="fi" type="email" id="r-email" value="${esc(r?.email||'')}" placeholder="name@university.edu" />
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="r-cancel">Cancel</button>
+      <button class="btn btn-primary" id="r-save">Save</button>
+    </div>`);
+
+  setTimeout(() => document.getElementById('r-name')?.focus(), 80);
+  document.getElementById('r-cancel').onclick = closeModal;
+  document.getElementById('r-save').onclick = async () => {
+    const name = document.getElementById('r-name').value.trim();
+    if (!name) { toast('Name is required', 'err'); return; }
+    const entry = {
+      id:          r?.id || uid(),
+      name,
+      title:       document.getElementById('r-title').value.trim(),
+      institution: document.getElementById('r-institution').value.trim(),
+      email:       document.getElementById('r-email').value.trim()
+    };
+    if (r) {
+      const idx = data.referees.findIndex(x => x.id === r.id);
+      if (idx !== -1) data.referees[idx] = entry;
+    } else {
+      data.referees.push(entry);
+    }
+    closeModal();
+    renderReferees(); renderLetterHeaders(); renderLetters();
+    await save();
+    toast(r ? 'Referee updated ✓' : 'Referee added ✓');
+  };
+}
+
+// ══════════════════════════════════════════════════════════════
+// TABS
+// ══════════════════════════════════════════════════════════════
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById(`panel-${tab.dataset.tab}`).classList.add('active');
+  });
+});
+
+// ══════════════════════════════════════════════════════════════
+// TOP-LEVEL BUTTONS
+// ══════════════════════════════════════════════════════════════
+document.getElementById('btn-add-app').addEventListener('click', () => {
+  // Switch to applications tab, open modal
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelector('[data-tab="applications"]').classList.add('active');
+  document.getElementById('panel-applications').classList.add('active');
+  openAppModal();
+});
+
+document.getElementById('btn-add-pipe').addEventListener('click', () => openPipelineModal());
+document.getElementById('btn-add-ref').addEventListener('click', () => openRefereeModal());
+
+// ══════════════════════════════════════════════════════════════
+// CSV EXPORT
+// ══════════════════════════════════════════════════════════════
+document.getElementById('btn-export').addEventListener('click', () => {
+  const appCols = ['idx','institution','group','location','experiment','deadline','visa','cv','statement','applied','inquiry_sent','inquiry_reply','interview','offer','accepted','notes'];
+  const csv = [
+    '# APPLICATIONS', appCols.join(','),
+    ...data.applications.map(a => appCols.map(c => JSON.stringify(a[c]||'')).join(','))
+  ].join('\n') + '\n\n# PIPELINE\n' +
+    ['institution','group','location','experiment','deadline','visa_required','notes'].join(',') + '\n' +
+    data.pipeline.map(p => ['institution','group','location','experiment','deadline','visa_required','notes'].map(c => JSON.stringify(p[c]||'')).join(',')).join('\n');
+
+  const a = Object.assign(document.createElement('a'), {
+    href: URL.createObjectURL(new Blob([csv], { type: 'text/csv' })),
+    download: `postdoc-tracker-${new Date().toISOString().slice(0,10)}.csv`
+  });
+  a.click(); URL.revokeObjectURL(a.href);
+  toast('CSV exported');
+  console.debug('[PostdocTracker] CSV exported');
+});
+
+// ══════════════════════════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════════════════════════
+(async () => {
+  hostBlockId = discoverBlockId();
+  if (hostBlockId) document.getElementById('sys-bid').textContent = hostBlockId;
+
+  const conn = await checkConn();
+  if (conn && hostBlockId) {
+    document.getElementById('sys-dot').className = 'ok';
+    document.getElementById('sys-msg').textContent = 'SiYuan connected — persisted in block attributes';
+  } else if (conn) {
+    document.getElementById('sys-dot').className = 'err';
+    document.getElementById('sys-msg').textContent = 'SiYuan connected — block ID unknown, using localStorage';
+  } else {
+    document.getElementById('sys-dot').className = 'err';
+    document.getElementById('sys-msg').textContent = 'SiYuan offline — using localStorage';
+  }
+
+  await load();
+  renderAll();
+  console.debug('[PostdocTracker] ready | apps:', data.applications.length, '| pipeline:', data.pipeline.length, '| referees:', data.referees.length);
+})();
+</script>
+</body>
+</html>
