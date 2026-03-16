@@ -9,6 +9,7 @@
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 :root {
+  /* Dark mode (default) */
   --bg:       #0c0c0f;
   --surf:     #16161a;
   --surf2:    #1d1d23;
@@ -28,6 +29,26 @@
   --mono:     'JetBrains Mono','Fira Code',monospace;
   --sans:     'DM Sans','Outfit',system-ui,sans-serif;
   --r:        9px;
+}
+
+/* Light mode */
+:root[data-theme="light"] {
+  --bg:       #ffffff;
+  --surf:     #f5f5f7;
+  --surf2:    #ebebef;
+  --surf3:    #e0e0e6;
+  --border:   rgba(0,0,0,0.08);
+  --border2:  rgba(0,0,0,0.15);
+  --text:     #1a1a2e;
+  --muted:    #6b6b7b;
+  --accent:   #5b4dd6;
+  --acc-hi:   #7c6ff7;
+  --green:    #16a34a;
+  --amber:    #d97706;
+  --red:      #dc2626;
+  --cyan:     #0891b2;
+  --blue:     #2563eb;
+  --pink:     #db2777;
 }
 
 html, body {
@@ -241,7 +262,25 @@ tbody tr:hover { background: var(--surf2); }
 }
 #toast.show { transform: translateY(0); opacity: 1; }
 
-/* ── SCROLLBAR ───────────────────────────────── */
+/* ── URL LINK ─────────────────────────────────── */
+.url-link {
+  color: var(--cyan);
+  text-decoration: none;
+  font-family: var(--mono);
+  font-size: 11px;
+}
+.url-link:hover {
+  text-decoration: underline;
+}
+.url-display {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 ::-webkit-scrollbar { width: 5px; height: 5px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 4px; }
@@ -418,7 +457,40 @@ tbody tr:hover { background: var(--surf2); }
 
 <script>
 // ══════════════════════════════════════════════════════════════
-// CONFIG
+// THEME DETECTION (SiYuan + system preference)
+// ══════════════════════════════════════════════════════════════
+function detectTheme() {
+  // Try SiYuan's theme API first
+  if (window.siyuan?.config?.appearance?.mode) {
+    return window.siyuan.config.appearance.mode === 1 ? 'dark' : 'light';
+  }
+  // Check for data-theme attribute on parent document
+  try {
+    const parentTheme = window.parent.document.documentElement.getAttribute('data-theme');
+    if (parentTheme) return parentTheme;
+  } catch (e) { /* cross-origin, ignore */ }
+  // Fall back to system preference
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+function applyTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+}
+
+// Initialize theme
+applyTheme(detectTheme());
+
+// Watch for system theme changes
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => {
+  applyTheme(e.matches ? 'dark' : 'light');
+});
+
+// Try to sync with SiYuan theme changes
+if (window.siyuan?.eventBus) {
+  window.siyuan.eventBus.on('appearance', ({ detail }) => {
+    applyTheme(detail.mode === 1 ? 'dark' : 'light');
+  });
+}
 // ══════════════════════════════════════════════════════════════
 const SIYUAN_TOKEN = '';
 const ATTR_KEY     = 'custom-postdoc-tracker-data';
@@ -546,6 +618,7 @@ const SEED_DATA = {
       location: 'Hefei, China',
       experiment: 'LHCb',
       deadline: '2026-04-30',
+      url: '',
       visa: '✅',
       cv: '✅', statement: '✅', applied: '❌',
       inquiry_sent: '❌', inquiry_reply: '—',
@@ -561,6 +634,7 @@ const SEED_DATA = {
       location: 'Lima, Peru',
       experiment: 'LHCb',
       deadline: '',
+      url: '',
       visa: '✅',
       cv: '✅', statement: '✅', applied: '❌',
       inquiry_sent: '✅', inquiry_reply: '⏳',
@@ -576,6 +650,7 @@ const SEED_DATA = {
       location: 'Santiago de Compostela, Spain',
       experiment: 'CMS',
       deadline: '2026-05-11',
+      url: '',
       visa: '✅',
       cv: '✅', statement: '✅', applied: '❌',
       inquiry_sent: '❌', inquiry_reply: '—',
@@ -657,6 +732,7 @@ function renderPipeline() {
         ${p.experiment ? `<span class="pipe-tag">${esc(p.experiment)}</span>` : ''}
         ${p.deadline   ? `<span class="pipe-tag deadline${urgent?' urgent':''}">${urgent?'⚠ ':''}${fmtDate(p.deadline)}${days!==null?' ('+days+'d)':''}</span>` : ''}
         ${p.visa_required==='✅' ? '<span class="pipe-tag visa-req">Visa req.</span>' : p.visa_required==='❌' ? '<span class="pipe-tag no-visa">No visa</span>' : ''}
+        ${p.url ? `<a href="${esc(p.url)}" target="_blank" class="pipe-tag" style="text-decoration:none;background:rgba(6,182,212,.15);color:var(--cyan)">🔗 Link</a>` : ''}
       </div>
       ${p.notes ? `<div style="font-size:11.5px;color:var(--muted);margin-top:8px;line-height:1.6">${esc(p.notes)}</div>` : ''}
       <div class="pipe-actions">
@@ -686,7 +762,8 @@ async function promotePipeline(id) {
     idx: data.applications.length + 1,
     institution: p.institution, group: p.group || '',
     location: p.location || '', experiment: p.experiment || '',
-    deadline: p.deadline || '', visa: p.visa_required || '❌',
+    deadline: p.deadline || '', url: p.url || '',
+    visa: p.visa_required || '❌',
     cv: '❌', statement: '❌', applied: '❌',
     inquiry_sent: '❌', inquiry_reply: '—',
     interview: '❌', offer: '❌', accepted: '❌',
@@ -715,6 +792,7 @@ function renderApplications() {
 
   tbody.innerHTML = data.applications.map(a => {
     const deadlineFmt = a.deadline ? `<span style="font-size:10.5px;color:${isUrgent(a.deadline)?'var(--amber)':'var(--muted)'};font-family:var(--mono)">${fmtDate(a.deadline)}${isUrgent(a.deadline)?' ⚠':''}` : '<span style="color:var(--muted)">—</span>';
+    const urlDisplay = a.url ? `<a href="${esc(a.url)}" target="_blank" class="url-link" title="${esc(a.url)}">🔗 Link</a>` : '<span style="color:var(--muted)">—</span>';
 
     const scs = STATUS_FIELDS.map(f => {
       const cycle = (f==='inquiry_reply') ? STATUS_CYCLE : STATUS_BOOL;
@@ -726,6 +804,7 @@ function renderApplications() {
       <td style="min-width:140px">
         <div style="font-weight:600;font-size:12.5px">${esc(a.institution)}</div>
         <div style="font-size:11px;color:var(--muted)">${esc(a.location||'')}</div>
+        ${a.url ? `<div style="margin-top:3px">${urlDisplay}</div>` : ''}
       </td>
       <td style="min-width:160px">
         <div style="font-size:12px;color:var(--acc-hi)">${esc(a.group||'')}</div>
@@ -844,6 +923,7 @@ function renderNotes() {
         <span style="font-size:11px;color:var(--acc-hi);margin-left:6px">${esc(a.group||'')}</span>
       </div>
       ${a.deadline ? `<div style="font-size:10.5px;color:var(--muted);font-family:var(--mono);margin-bottom:8px">Deadline: ${fmtDate(a.deadline)}</div>` : ''}
+      ${a.url ? `<div style="font-size:11px;margin-bottom:8px"><a href="${esc(a.url)}" target="_blank" class="url-link">🔗 ${esc(a.url.substring(0,50))}${a.url.length>50?'...':''}</a></div>` : ''}
       <div class="note-body">${esc(a.notes)}</div>
       <div style="margin-top:10px">
         <button class="btn btn-ghost btn-sm" data-note-edit="${esc(a.id)}">Edit note</button>
@@ -946,6 +1026,12 @@ function openAppModal(id = null, focusSection = null) {
         <input class="fi" type="date" id="m-deadline" value="${esc(app?.deadline||'')}" />
       </div>
       <div class="form-row">
+        <label class="form-lbl">Job URL</label>
+        <input class="fi" type="url" id="m-url" value="${esc(app?.url||'')}" placeholder="https://..." />
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-row" style="width:120px">
         <label class="form-lbl">Ref letters needed</label>
         <input class="fi" type="number" id="m-letters-needed" value="${app?.letters_needed||3}" min="0" max="8" />
       </div>
@@ -980,6 +1066,7 @@ function openAppModal(id = null, focusSection = null) {
       deadline:     document.getElementById('m-deadline').value,
       letters_needed: parseInt(document.getElementById('m-letters-needed').value) || 3,
       // preserve existing status fields or init to ❌
+      url:           document.getElementById('m-url').value.trim(),
       visa:          app?.visa          || '❌',
       cv:            app?.cv            || '❌',
       statement:     app?.statement     || '❌',
@@ -1042,6 +1129,12 @@ function openPipelineModal(id = null) {
         <input class="fi" type="date" id="p-deadline" value="${esc(p?.deadline||'')}" />
       </div>
       <div class="form-row">
+        <label class="form-lbl">Job URL</label>
+        <input class="fi" type="url" id="p-url" value="${esc(p?.url||'')}" placeholder="https://..." />
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-row" style="max-width:200px">
         <label class="form-lbl">Visa required?</label>
         <select class="fs" id="p-visa">
           <option value="❌" ${(p?.visa_required||'❌')==='❌'?'selected':''}>❌ Not required / unknown</option>
@@ -1071,6 +1164,7 @@ function openPipelineModal(id = null) {
       location:     document.getElementById('p-location').value.trim(),
       experiment:   document.getElementById('p-experiment').value.trim(),
       deadline:     document.getElementById('p-deadline').value,
+      url:          document.getElementById('p-url').value.trim(),
       visa_required:document.getElementById('p-visa').value,
       notes:        document.getElementById('p-notes').value.trim()
     };
@@ -1173,13 +1267,13 @@ document.getElementById('btn-add-ref').addEventListener('click', () => openRefer
 // CSV EXPORT
 // ══════════════════════════════════════════════════════════════
 document.getElementById('btn-export').addEventListener('click', () => {
-  const appCols = ['idx','institution','group','location','experiment','deadline','visa','cv','statement','applied','inquiry_sent','inquiry_reply','interview','offer','accepted','notes'];
+  const appCols = ['idx','institution','group','location','experiment','deadline','url','visa','cv','statement','applied','inquiry_sent','inquiry_reply','interview','offer','accepted','notes'];
   const csv = [
     '# APPLICATIONS', appCols.join(','),
     ...data.applications.map(a => appCols.map(c => JSON.stringify(a[c]||'')).join(','))
   ].join('\n') + '\n\n# PIPELINE\n' +
-    ['institution','group','location','experiment','deadline','visa_required','notes'].join(',') + '\n' +
-    data.pipeline.map(p => ['institution','group','location','experiment','deadline','visa_required','notes'].map(c => JSON.stringify(p[c]||'')).join(',')).join('\n');
+    ['institution','group','location','experiment','deadline','url','visa_required','notes'].join(',') + '\n' +
+    data.pipeline.map(p => ['institution','group','location','experiment','deadline','url','visa_required','notes'].map(c => JSON.stringify(p[c]||'')).join(',')).join('\n');
 
   const a = Object.assign(document.createElement('a'), {
     href: URL.createObjectURL(new Blob([csv], { type: 'text/csv' })),
